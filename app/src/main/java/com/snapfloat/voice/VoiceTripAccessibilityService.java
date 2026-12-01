@@ -73,24 +73,16 @@ public class VoiceTripAccessibilityService extends AccessibilityService {
             if (!activeOffer || now - offerSeenAt > 5000L) { analysisRetries = 0; return; }
 
             Long snapshotFare = findFare(normalizeDigits(snapshot));
-            Long ocrFare = freshOcr ? findFare(normalizeDigits(ocr)) : null;
-            boolean sameOfferFrame = snapshotFare != null && ocrFare != null
-                    && snapshotFare.longValue() == ocrFare.longValue();
 
-            // OCR distances are accepted only when the fare in that exact OCR
-            // frame matches the fare in the current accessibility snapshot.
-            if (sameOfferFrame && !positionedOcrLines.trim().isEmpty()
-                    && findDistances(normalizeDigits(ocr)).size() >= 2) {
+            // OCR can read map price chips and the per-minute badge as fares.
+            // The fare appended from Snapp's priceStartTextView is authoritative;
+            // OCR is used only for the two distances, and only from a frame
+            // captured after this offer became active.
+            if (freshOcr && !positionedOcrLines.trim().isEmpty()
+                    && findDistances(normalizeDigits(ocr)).size() >= 2
+                    && snapshotFare != null) {
                 analysisRetries = 0;
-                analyzeOffer(ocr, positionedOcrLines);
-                return;
-            }
-
-            // If OCR is still catching up to a newly displayed card, wait for its
-            // next frame instead of speaking a decision using the previous card.
-            if (freshOcr && !sameOfferFrame && analysisRetries < 20) {
-                analysisRetries++;
-                scheduleAnalyzeRetry();
+                analyzeOffer(ocr + " کرایه " + snapshotFare + " تومان", positionedOcrLines);
                 return;
             }
 
@@ -208,6 +200,12 @@ public class VoiceTripAccessibilityService extends AccessibilityService {
             }
 
             String current = collected.toString().trim();
+            // Read the fare from the dedicated fare widget, not from other
+            // amounts visible on the map (nearby fare chips / per-minute badge).
+            String activeFareText = findTextByIdInSnappWindows(root, "priceStartTextView");
+            if (!activeFareText.trim().isEmpty()) {
+                current = current + " کرایه " + activeFareText + " تومان";
+            }
             String currentPickupAddress = findAddressInSnappWindows(root, "originAddress");
             String currentDestinationAddress = findAddressInSnappWindows(root, "firstDestinationAddress");
             if (current.isEmpty()) {
@@ -326,6 +324,58 @@ public class VoiceTripAccessibilityService extends AccessibilityService {
             }
         } catch (Exception ignored) { }
         return false;
+    }
+
+    private String findTextByIdInSnappWindows(AccessibilityNodeInfo root, String idSuffix) {
+        String value = findTextByIdInNode(root, idSuffix);
+        if (!value.isEmpty()) return value;
+        List<AccessibilityWindowInfo> windows = null;
+        try {
+            windows = getWindows();
+            if (windows == null) return "";
+            for (AccessibilityWindowInfo window : windows) {
+                if (window == null) continue;
+                AccessibilityNodeInfo windowRoot = null;
+                try {
+                    windowRoot = window.getRoot();
+                    if (windowRoot == null) continue;
+                    CharSequence pkg = windowRoot.getPackageName();
+                    if (pkg == null || !SNAPP_PACKAGE.contentEquals(pkg)) continue;
+                    value = findTextByIdInNode(windowRoot, idSuffix);
+                    if (!value.isEmpty()) return value;
+                } catch (Exception ignored) {
+                } finally {
+                    if (windowRoot != null) try { windowRoot.recycle(); } catch (Exception ignored) { }
+                }
+            }
+        } catch (Exception ignored) { }
+        return "";
+    }
+
+    private String findTextByIdInNode(AccessibilityNodeInfo node, String idSuffix) {
+        if (node == null) return "";
+        try {
+            String id = node.getViewIdResourceName();
+            if (id != null && (id.endsWith("/" + idSuffix) || id.equals(idSuffix))
+                    && node.isVisibleToUser()) {
+                CharSequence text = node.getText();
+                if (text != null && text.length() > 0) return text.toString().trim();
+                CharSequence description = node.getContentDescription();
+                if (description != null && description.length() > 0) return description.toString().trim();
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) {
+                    try {
+                        String found = findTextByIdInNode(child, idSuffix);
+                        if (!found.isEmpty()) return found;
+                    } finally {
+                        try { child.recycle(); } catch (Exception ignored) { }
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        return "";
     }
 
     private String findAddressInSnappWindows(AccessibilityNodeInfo root, String idSuffix) {
