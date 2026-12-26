@@ -1,5 +1,5 @@
 package com.snapfloat.greenfilter100k;
-import android.accessibilityservice.AccessibilityService; import android.graphics.Color; import android.graphics.PixelFormat; import android.os.Handler; import android.os.Looper; import android.view.Gravity; import android.view.View; import android.view.WindowManager; import android.view.accessibility.AccessibilityEvent; import android.view.accessibility.AccessibilityNodeInfo; import android.widget.FrameLayout; import java.util.*; import java.util.regex.*;
+import android.accessibilityservice.AccessibilityService; import android.graphics.Color; import android.graphics.PixelFormat; import android.os.Handler; import android.os.Looper; import android.view.Gravity; import android.view.View; import android.view.WindowManager; import android.view.accessibility.AccessibilityEvent; import android.view.accessibility.AccessibilityNodeInfo; import android.widget.FrameLayout; import android.widget.LinearLayout; import android.widget.TextView; import java.util.*; import java.util.regex.*;
 public class SnappFilterService extends AccessibilityService {
  private static final String PKG="cab.snapp.driver"; private static final long LIMIT=100000L;
  private static final Pattern NUM=Pattern.compile("([0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،.٫\\s]{0,18})");
@@ -38,8 +38,19 @@ public class SnappFilterService extends AccessibilityService {
   if(shown)h.postDelayed(delayedHide,HOLD_MS);
  }
  private void show(){if(shown||wm==null)return;FrameLayout v=new FrameLayout(this);v.setBackgroundColor(Color.rgb(0,190,70));
+  LinearLayout textBox=new LinearLayout(this);textBox.setOrientation(LinearLayout.VERTICAL);textBox.setGravity(Gravity.CENTER);textBox.setPadding(24,24,24,24);
+  addMessage(textBox,"استهلاک الکیه",28);
+  addMessage(textBox,"روغن ۸ میلیونه",23);
+  addMessage(textBox,"لاستیک ۱۰ میلیونه",23);
+  addMessage(textBox,"بنزین لیتری ۱۰ هزار",23);
+  addMessage(textBox,"صفحه کلاچ ۸ میلیون",23);
+  FrameLayout.LayoutParams textParams=new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER);
+  v.addView(textBox,textParams);
   WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.OPAQUE);p.gravity=Gravity.TOP|Gravity.START;
   try{wm.addView(v,p);cover=v;shown=true;}catch(Exception ignored){}
+ }
+ private void addMessage(LinearLayout box,String message,float size){
+  TextView t=new TextView(this);t.setText(message);t.setTextColor(Color.WHITE);t.setTextSize(size);t.setGravity(Gravity.CENTER);t.setTypeface(null,1);t.setPadding(0,12,0,12);box.addView(t,new LinearLayout.LayoutParams(-1,-2));
  }
  private void hide(){if(!shown||wm==null||cover==null)return;try{wm.removeView(cover);}catch(Exception ignored){}cover=null;shown=false;}
  @Override public void onInterrupt(){hide();}
