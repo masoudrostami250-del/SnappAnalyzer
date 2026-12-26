@@ -1,0 +1,40 @@
+package com.snapfloat.greenfilter100k;
+import android.accessibilityservice.AccessibilityService; import android.graphics.Color; import android.graphics.PixelFormat; import android.os.Handler; import android.os.Looper; import android.view.Gravity; import android.view.View; import android.view.WindowManager; import android.view.accessibility.AccessibilityEvent; import android.view.accessibility.AccessibilityNodeInfo; import android.widget.FrameLayout; import java.util.*; import java.util.regex.*;
+public class SnappFilterService extends AccessibilityService {
+ private static final String PKG="cab.snapp.driver"; private static final long LIMIT=100000L;
+ private static final Pattern NUM=Pattern.compile("([0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬،.٫\\s]{0,18})");
+ private final Handler h=new Handler(Looper.getMainLooper()); private WindowManager wm; private View cover; private boolean shown;
+ private final Runnable scan=this::analyze;
+ @Override public void onServiceConnected(){super.onServiceConnected();wm=(WindowManager)getSystemService(WINDOW_SERVICE);}
+ @Override public void onAccessibilityEvent(AccessibilityEvent e){
+  if(e==null||e.getPackageName()==null)return;
+  if(!PKG.contentEquals(e.getPackageName())){h.removeCallbacks(scan);hide();return;}
+  h.removeCallbacks(scan);h.postDelayed(scan,120);
+ }
+ private void analyze(){
+  AccessibilityNodeInfo root=getRootInActiveWindow(); if(root==null){hide();return;}
+  List<String> ts=new ArrayList<>();StringBuilder ids=new StringBuilder();collect(root,ts,ids);
+  String all=String.join(" ",ts);
+  boolean marker=ids.toString().contains("acceptOfferButton")||all.contains("مشاهده جزئیات سفر")||all.contains("تا مبدا")||all.contains("تا مبدأ")||all.contains("پیشنهاد سفر")||all.contains("قبول سفر");
+  Long fare=findFare(ts);
+  if(!marker||fare==null)hide(); else if(fare<LIMIT)show(); else hide();
+  root.recycle();
+ }
+ private void collect(AccessibilityNodeInfo n,List<String> ts,StringBuilder ids){
+  if(n==null)return;CharSequence x=n.getText(),d=n.getContentDescription();if(x!=null&&x.length()>0)ts.add(x.toString());if(d!=null&&d.length()>0)ts.add(d.toString());
+  String id=n.getViewIdResourceName();if(id!=null)ids.append(id).append(' ');
+  for(int i=0;i<n.getChildCount();i++){AccessibilityNodeInfo c=n.getChild(i);if(c!=null){collect(c,ts,ids);c.recycle();}}
+ }
+ private Long findFare(List<String> ts){
+  for(int i=0;i<ts.size();i++){String s=ts.get(i);if(s.contains("تومان")||s.contains("تومن")){Long v=lastNumber(s);if(v!=null)return v;for(int j=i-1;j>=0&&j>=i-3;j--){v=lastNumber(ts.get(j));if(v!=null)return v;}}}return null;
+ }
+ private Long lastNumber(String s){Matcher m=NUM.matcher(s);Long val=null;while(m.find()){String q=digits(m.group(1)).replaceAll("[^0-9]","");if(!q.isEmpty())try{val=Long.parseLong(q);}catch(Exception ignored){}}return val;}
+ private String digits(String s){StringBuilder b=new StringBuilder();for(char c:s.toCharArray()){if(c>='۰'&&c<='۹')c=(char)('0'+c-'۰');else if(c>='٠'&&c<='٩')c=(char)('0'+c-'٠');b.append(c);}return b.toString();}
+ private void show(){if(shown||wm==null)return;FrameLayout v=new FrameLayout(this);v.setBackgroundColor(Color.rgb(0,190,70));
+  WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.OPAQUE);p.gravity=Gravity.TOP|Gravity.START;
+  try{wm.addView(v,p);cover=v;shown=true;}catch(Exception ignored){}
+ }
+ private void hide(){if(!shown||wm==null||cover==null)return;try{wm.removeView(cover);}catch(Exception ignored){}cover=null;shown=false;}
+ @Override public void onInterrupt(){hide();}
+ @Override public void onDestroy(){h.removeCallbacks(scan);hide();super.onDestroy();}
+}
