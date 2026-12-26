@@ -1,3 +1,1 @@
-Green overlay hold time: 6 seconds after a qualifying fare is detected. A detected fare of 100,000 toman or more removes the overlay immediately.
-
-Persian text added to green screen.
+Overlay now holds for a fixed six seconds per newly detected low-fare set; repeated scans do not extend it. When multiple fares are visible, the overlay is suppressed if any visible fare is 100,000 toman or more. Persian expense messages remain included.
