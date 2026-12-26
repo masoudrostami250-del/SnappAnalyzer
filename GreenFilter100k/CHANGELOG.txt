@@ -1,0 +1,1 @@
+Green overlay hold time: 6 seconds after a qualifying fare is detected. A detected fare of 100,000 toman or more removes the overlay immediately.
