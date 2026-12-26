@@ -10,7 +10,7 @@ public class SnappFilterService extends AccessibilityService {
  @Override public void onServiceConnected(){super.onServiceConnected();wm=(WindowManager)getSystemService(WINDOW_SERVICE);}
  @Override public void onAccessibilityEvent(AccessibilityEvent e){
   if(e==null||e.getPackageName()==null)return;
-  if(!PKG.contentEquals(e.getPackageName())){h.removeCallbacks(scan);hide();return;}
+  if(!PKG.contentEquals(e.getPackageName())){h.removeCallbacks(scan);return;}
   h.removeCallbacks(scan);h.postDelayed(scan,120);
  }
  private void analyze(){
